@@ -1,5 +1,6 @@
-<script src="/range_picker/js/daterangepicker.jQuery.compressed.js"></script>
-<link href="/range_picker/css/ui.daterangepicker.css" rel="stylesheet" type="text/css"/>
+<script src="assets/daterangepicker/moment.min.js"></script>
+<script src="assets/daterangepicker/daterangepicker.js"></script>
+<link href="assets/daterangepicker/daterangepicker.css" rel="stylesheet" type="text/css"/>
 
 <script>
     <?= $rendered_grid ?>

@@ -70,7 +70,7 @@ class jqMiscGroupHeaderEx extends jqGrid
             ),
 
             'random' => array('label' => 'Random',
-                'db' => 'CEIL(RAND() * 100)',
+                'db' => 'CEIL(RANDOM() * 100)',
             ),
 
         );

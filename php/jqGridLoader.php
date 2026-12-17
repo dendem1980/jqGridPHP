@@ -220,7 +220,8 @@ class jqGridLoader
     {
         if(version_compare(PHP_VERSION, '8.0.0', '<'))
         {
-            trigger_error('You need at least PHP 8.0 to run jqGridPHP', E_USER_ERROR);
+            #E_USER_ERROR is deprecated since PHP 8.4, throw instead
+            throw new \RuntimeException('You need at least PHP 8.0 to run jqGridPHP');
         }
     }
 }

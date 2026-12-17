@@ -441,7 +441,8 @@ abstract class jqGrid
                 break;
 
             case 'trigger_error':
-                trigger_error($e->getMessage(), E_USER_ERROR);
+                #E_USER_ERROR is deprecated since PHP 8.4, throw instead
+                throw new \Error($e->getMessage(), 0, $e);
                 break;
         }
 

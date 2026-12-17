@@ -16,6 +16,21 @@ $.extend($.jgrid.defaults,
 
 $.jgrid.ext = 
 {
+	//Safely parse a server response ($.jgrid.parse was removed in free-jqGrid)
+	parseResponse : function(data)
+	{
+		var text = (data && typeof(data.responseText) != 'undefined') ? data.responseText : data;
+
+		try
+		{
+			return JSON.parse(text);
+		}
+		catch(e)
+		{
+			return {};
+		}
+	},
+
 	errorHandler : function(obj)
 	{
 		if(obj && obj.error)
@@ -31,7 +46,7 @@ $.jgrid.ext =
 		var $form = $('#FrmGrid_' + $(this).getGridParam('id'));
 		
 		//use normal ajax-call when no files to upload
-		if($form.find(':file[value!=""]').size() == 0)
+		if($form.find(':file[value!=""]').length == 0)
 		{
 			$.ajax(opts);
 			return;
@@ -120,7 +135,7 @@ $.extend($.jgrid.edit,
 {
 	afterSubmit: function(data)
 	{
-		var json = $.jgrid.parse(data.responseText);
+		var json = $.jgrid.ext.parseResponse(data);
 		var new_id = json.new_id || 0;
 		
 		if(typeof(json.error_msg) != 'undefined')
@@ -138,7 +153,7 @@ $.extend($.jgrid.del,
 {
 	afterSubmit: function(data)
 	{
-		var json = $.jgrid.parse(data.responseText);
+		var json = $.jgrid.ext.parseResponse(data);
 
 		if(typeof(json.error_msg) != 'undefined')
 		{
@@ -348,7 +363,7 @@ $.jgrid.extend(
 				$grid.jqGrid('extLoading', false);
 			});
 			
-			if(!$.browser.msie && !$.browser.opera)
+			if(!/MSIE|Trident/.test(navigator.userAgent))
 			{
 				$grid.jqGrid('extLoading', true);
 			}
@@ -359,7 +374,7 @@ $.jgrid.extend(
 	
 	'extBindEvents' : function()
 	{
-		$(this).bind('jqGridGridComplete', function()
+		$(this).on('jqGridGridComplete', function()
 		{
 			$(this).jqGrid('extHighlight');
 			$(this).jqGrid('extFooterAgg');

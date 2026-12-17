@@ -34,19 +34,12 @@ class jqMiscDatepickers extends jqGrid
             'date_register' => array('label' => 'Register date',
                 'width' => 20,
                 'searchoptions' => array('dataInit' => $this->initDateRangePicker(array(
-                    'earliestDate' => '2011-01-01',
-                    'latestDate' => '2011-06-10',
-                    'dateFormat' => 'yy-mm-dd',
-                    'onChange' => new jqGrid_Data_Raw('dateRangePicker_onChange'),
-                    'presetRanges' => array(
-                        array('text' => 'January 2011', 'dateStart' => '2011-01-01', 'dateEnd' => '2011-02-01'),
-                        array('text' => 'February 2011', 'dateStart' => '2011-02-01', 'dateEnd' => '2011-03-01'),
-                    ),
-                    'datepickerOptions' => array(
-                        'changeMonth' => true,
-                        'dateFormat' => 'yy-mm-dd',
-                        'minDate' => '2011-01-01',
-                        'maxDate' => '2011-06-10',
+                    'minDate' => '2011-01-01',
+                    'maxDate' => '2011-06-10',
+                    'format' => 'YYYY-MM-DD',
+                    'ranges' => array(
+                        'January 2011' => array('2011-01-01', '2011-02-01'),
+                        'February 2011' => array('2011-02-01', '2011-03-01'),
                     ),
                 ))),
                 'search_op' => 'date_range',
@@ -113,6 +106,14 @@ class jqMiscDatepickers extends jqGrid
     {
         $options = is_array($options) ? $options : array();
 
-        return new jqGrid_Data_Raw('function(el){$(el).daterangepicker(' . jqGrid_Utils::jsonEncode($options) . ');}');
+        //daterangepicker 3.x (Dan Grossman): options + callback(start, end, label).
+        //The callback stores the selected range into the search input in the
+        //'YYYY-MM-DD - YYYY-MM-DD' format expected by searchOpDateRange()
+        $callback = "function(start, end) {"
+            . "\$(el).val(start.format('YYYY-MM-DD') + ' - ' + end.format('YYYY-MM-DD'));"
+            . "if(typeof dateRangePicker_onChange == 'function') { dateRangePicker_onChange(); }"
+            . "}";
+
+        return new jqGrid_Data_Raw('function(el){$(el).daterangepicker(' . jqGrid_Utils::jsonEncode($options) . ', ' . $callback . ');}');
     }
 }

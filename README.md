@@ -39,8 +39,10 @@ php -S 127.0.0.1:8088
 # open http://127.0.0.1:8088/index.php
 ```
 
-> Note: the example pages load jQuery/jqGrid from dead CDNs — vendoring of the frontend
-> assets is a separate TODO.
+> Note: all frontend assets are vendored locally under `examples/assets/` — no external
+> CDNs required. The jqGrid library is [free-jqGrid](https://github.com/free-jqgrid/jqGrid)
+> v4.15.5 (MIT), a community continuation of jqGrid 4.x; jQuery 3.7.1, jQuery UI 1.13.2,
+> jQuery Form 4.3.0, highlight.js 11.9.0 and daterangepicker 3.1 (+moment) are also vendored.
 
 Grids that need special drivers (MSSQL: `jqMssql`, Oracle: `Adapter/Oracle`) degrade with
 a JSON error unless the corresponding PDO driver is installed.
