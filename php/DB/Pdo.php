@@ -10,7 +10,25 @@ class jqGrid_DB_Pdo extends jqGrid_DB
         parent::__construct($loader);
 
         $dsn = $loader->get('pdo_dsn');
-        $this->db_type = substr($dsn, 0, strpos($dsn, ':') + 1);
+        $prefix = substr($dsn, 0, strpos($dsn, ':'));
+
+        #Normalize DSN prefix to the internal db_type names used across the library
+        switch($prefix)
+        {
+            case 'pgsql':
+                $this->db_type = 'postgresql';
+                break;
+
+            case 'sqlsrv':
+            case 'dblib':
+            case 'mssql':
+                $this->db_type = 'mssql';
+                break;
+
+            default:
+                $this->db_type = $prefix;
+                break;
+        }
     }
 
     public function link()

@@ -1,0 +1,25 @@
+# ОС
+.DS_Store
+Thumbs.db
+
+# Редакторы
+.idea/
+.vscode/
+*.swp
+
+# Локальные секреты и конфигурация
+examples/config.local.php
+.env
+.env.local
+
+# Зависимости и кэш
+vendor/
+node_modules/
+dist/
+.cache/
+
+# Загрузки примеров
+examples/uploads/
+
+# Логи
+*.log

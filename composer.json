@@ -1,0 +1,13 @@
+{
+    "name": "dendem1980/jqgridphp",
+    "description": "jqGrid server-side PHP library (fork of littleK0i/jqGridPHP), modernized for PHP 8 and PostgreSQL",
+    "type": "library",
+    "keywords": ["jqgrid", "grid", "php", "postgresql"],
+    "require": {
+        "php": ">=8.0",
+        "ext-pdo": "*"
+    },
+    "autoload": {
+        "classmap": ["php/"]
+    }
+}

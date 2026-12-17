@@ -2,6 +2,9 @@
 
 class jqWelcome extends jqGrid
 {
+    #Declared to avoid dynamic property deprecation (PHP 8.2+)
+    protected $contract_types = array();
+
     protected function init()
     {
         $this->contract_types = array(

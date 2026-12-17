@@ -2,6 +2,10 @@
 
 class jqOperUpload extends jqGrid
 {
+    #Declared to avoid dynamic property deprecation (PHP 8.2+)
+    protected $file_ext = array();
+    protected $img_path = '';
+
     protected function init()
     {
         $this->file_ext = array('jpg' => 'jpg', 'gif' => 'gif', 'png' => 'png');

@@ -54,7 +54,7 @@ class jqExceptionOutput extends jqGrid
 
     protected function search()
     {
-        if($this->input['first_name'])
+        if($this->input('first_name'))
         {
             throw new jqGrid_Exception('You cannot use filter for field "first_name"');
         }

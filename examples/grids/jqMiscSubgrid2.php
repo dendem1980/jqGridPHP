@@ -52,7 +52,7 @@ class jqMiscSubgrid2 extends jqGrid
         );
 
         #Set essential condition
-        $this->where[] = 'o.customer_id = ' . intval($this->input['customer_id']);
+        $this->where[] = 'o.customer_id = ' . intval($this->input('customer_id', 0));
     }
 
     #prevent common html rendering

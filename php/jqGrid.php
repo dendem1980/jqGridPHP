@@ -764,7 +764,7 @@ abstract class jqGrid
     protected function getOutputParams()
     {
         $this->page = max(1, intval($this->input('page', 1)));
-        $this->limit = max(-1, intval($this->input['rows']));
+        $this->limit = max(-1, intval($this->input('rows', 0)));
         $this->sidx = $this->input('sidx') ? jqGrid_Utils::checkAlphanum($this->input('sidx')) : $this->primary_key[0];
         $this->sord = in_array($this->input('sord'), array('asc', 'desc')) ? $this->input('sord') : 'asc';
 
@@ -1756,7 +1756,7 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
      */
     protected function explodePrimaryKey($primary_key)
     {
-        $pk_parts = explode($this->primary_key_glue, $primary_key);
+        $pk_parts = explode($this->primary_key_glue, strval($primary_key));
 
         if(count($this->primary_key) != count($pk_parts))
         {

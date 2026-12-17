@@ -218,9 +218,9 @@ class jqGridLoader
      */
     protected function checkEnvironment()
     {
-        if(version_compare(PHP_VERSION, '5.2.0', '<'))
+        if(version_compare(PHP_VERSION, '8.0.0', '<'))
         {
-            trigger_error('You need at least PHP 5.2 to run jqGridPHP', E_USER_ERROR);
+            trigger_error('You need at least PHP 8.0 to run jqGridPHP', E_USER_ERROR);
         }
     }
 }

@@ -84,7 +84,8 @@ abstract class jqGrid_DB
             switch($this->db_type)
             {
                 case 'postgresql':
-                    return array_shift($this->fetch($result));
+                    $row = $this->fetch($result);
+                    return array_shift($row);
                     break;
 
                 case 'mssql':

@@ -9,7 +9,14 @@ class jqGrid_Exception extends Exception
     public function __construct($message, $data = null, $code = 0)
     {
         $this->data = $data;
-        return parent::__construct($message, $code);
+
+        #PHP 8: Exception code must be an integer
+        if(!is_numeric($code))
+        {
+            $code = 0;
+        }
+
+        return parent::__construct($message, (int)$code);
     }
 
     public function getData()

@@ -32,105 +32,98 @@ class test_data_generator
         set_time_limit(60 * 10);
 
         $this->DB->query("
-			CREATE TABLE IF NOT EXISTS `lst_delivery_types` (
-			  `id` int(11) NOT NULL AUTO_INCREMENT,
-			  `name` text NOT NULL,
-			  PRIMARY KEY (`id`)
-			) ENGINE=InnoDB;
+			CREATE TABLE IF NOT EXISTS lst_delivery_types (
+			  id serial PRIMARY KEY,
+			  name text NOT NULL
+			);
 		");
 
         $this->DB->query("
-			CREATE TABLE IF NOT EXISTS `tbl_books` (
-			  `id` int(11) NOT NULL AUTO_INCREMENT,
-			  `name` varchar(100) NOT NULL,
-			  `price` int(11) unsigned NOT NULL,
-			  PRIMARY KEY (`id`)
-			) ENGINE=InnoDB;
+			CREATE TABLE IF NOT EXISTS tbl_books (
+			  id serial PRIMARY KEY,
+			  name varchar(100) NOT NULL,
+			  price integer NOT NULL CHECK (price >= 0)
+			);
 		");
 
         $this->DB->query("
-			CREATE TABLE IF NOT EXISTS `tbl_customer` (
-			  `id` int(11) NOT NULL AUTO_INCREMENT,
-			  `first_name` text NOT NULL,
-			  `last_name` text,
-			  `email` text NOT NULL,
-			  `phone` text,
-			  `discount` decimal(4,2) NOT NULL DEFAULT '0.00',
-			  `date_register` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-			  `date_birth` date DEFAULT NULL,
-			  `contract_type` tinyint(4) unsigned NOT NULL,
-			  PRIMARY KEY (`id`)
-			) ENGINE=InnoDB;
+			CREATE TABLE IF NOT EXISTS tbl_customer (
+			  id serial PRIMARY KEY,
+			  first_name text NOT NULL,
+			  last_name text,
+			  email text NOT NULL,
+			  phone text,
+			  discount numeric(4,2) NOT NULL DEFAULT 0.00,
+			  date_register timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+			  date_birth date DEFAULT NULL,
+			  contract_type smallint NOT NULL DEFAULT 0
+			);
 		");
 
         $this->DB->query("
-			CREATE TABLE IF NOT EXISTS `tbl_order` (
-			  `id` int(11) NOT NULL AUTO_INCREMENT,
-			  `customer_id` int(11) unsigned NOT NULL,
-			  `date_create` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-			  `delivery_type` tinyint(4) unsigned NOT NULL,
-			  `delivery_cost` int(11) unsigned NOT NULL DEFAULT '0',
-			  `comment` text,
-			  PRIMARY KEY (`id`),
-			  KEY `customer_id` (`customer_id`)
-			) ENGINE=InnoDB;
+			CREATE TABLE IF NOT EXISTS tbl_order (
+			  id serial PRIMARY KEY,
+			  customer_id integer NOT NULL REFERENCES tbl_customer(id),
+			  date_create timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+			  delivery_type smallint NOT NULL DEFAULT 0,
+			  delivery_cost integer NOT NULL DEFAULT 0,
+			  comment text
+			);
+		");
+        $this->DB->query("CREATE INDEX IF NOT EXISTS tbl_order_customer_id_idx ON tbl_order (customer_id)");
+
+        $this->DB->query("
+			CREATE TABLE IF NOT EXISTS tbl_order_item (
+			  id serial PRIMARY KEY,
+			  order_id integer NOT NULL REFERENCES tbl_order(id),
+			  book_id integer NOT NULL REFERENCES tbl_books(id),
+			  price integer NOT NULL,
+			  quantity smallint NOT NULL
+			);
+		");
+        $this->DB->query("CREATE INDEX IF NOT EXISTS tbl_order_item_order_id_idx ON tbl_order_item (order_id)");
+        $this->DB->query("CREATE INDEX IF NOT EXISTS tbl_order_item_book_id_idx ON tbl_order_item (book_id)");
+
+        $this->DB->query("
+			CREATE TABLE IF NOT EXISTS tbl_files (
+			  id serial PRIMARY KEY,
+			  filename text NOT NULL,
+			  size integer NOT NULL,
+			  comment text,
+			  version integer NOT NULL DEFAULT 0
+			);
 		");
 
         $this->DB->query("
-			CREATE TABLE IF NOT EXISTS `tbl_order_item` (
-			  `id` int(11) NOT NULL AUTO_INCREMENT,
-			  `order_id` int(11) unsigned NOT NULL,
-			  `book_id` int(11) unsigned NOT NULL,
-			  `price` int(11) unsigned NOT NULL,
-			  `quantity` tinyint(4) unsigned NOT NULL,
-			  PRIMARY KEY (`id`),
-			  KEY `order_id` (`order_id`),
-			  KEY `book_id` (`book_id`)
-			) ENGINE=InnoDB;
+			CREATE TABLE IF NOT EXISTS tbl_tree (
+			  id serial PRIMARY KEY,
+			  parent_id integer NOT NULL,
+			  node_name text NOT NULL,
+			  price integer NOT NULL
+			);
 		");
 
         $this->DB->query("
-			CREATE TABLE IF NOT EXISTS `tbl_files` (
-			  `id` int(11) NOT NULL AUTO_INCREMENT,
-			  `filename` text NOT NULL,
-			  `size` int(11) unsigned NOT NULL,
-			  `comment` text,
-			  `version` int(11) NOT NULL DEFAULT '0',
-			  PRIMARY KEY (`id`)
-			) ENGINE=InnoDB;
-		");
-
-        $this->DB->query("
-			CREATE TABLE IF NOT EXISTS `tbl_tree` (
-			  `id` int(11) NOT NULL AUTO_INCREMENT,
-			  `parent_id` int(11) unsigned NOT NULL,
-			  `node_name` text NOT NULL,
-			  `price` int(11) unsigned NOT NULL,
-			  PRIMARY KEY (`id`)
-			) ENGINE=InnoDB;
-		");
-
-        $this->DB->query("
-			CREATE TABLE IF NOT EXISTS `bnd_customer_country` (
-			  `customer_id` int(11) NOT NULL,
-			  `country_name` varchar(255) NOT NULL,
-			  `value` int(11) NOT NULL,
-			  PRIMARY KEY (`customer_id`, `country_name`)
-			) ENGINE=InnoDB;
+			CREATE TABLE IF NOT EXISTS bnd_customer_country (
+			  customer_id integer NOT NULL,
+			  country_name varchar(255) NOT NULL,
+			  value integer NOT NULL,
+			  PRIMARY KEY (customer_id, country_name)
+			);
 		");
 
         //-----------
-        // Truncate
+        // Truncate (child tables first - PostgreSQL FK constraints)
         //-----------
 
-        $this->DB->query('TRUNCATE TABLE lst_delivery_types');
-        $this->DB->query('TRUNCATE TABLE tbl_books');
-        $this->DB->query('TRUNCATE TABLE tbl_customer');
-        $this->DB->query('TRUNCATE TABLE tbl_order');
-        $this->DB->query('TRUNCATE TABLE tbl_order_item');
+        $this->DB->query('TRUNCATE TABLE tbl_order_item CASCADE');
+        $this->DB->query('TRUNCATE TABLE tbl_order CASCADE');
+        $this->DB->query('TRUNCATE TABLE bnd_customer_country CASCADE');
+        $this->DB->query('TRUNCATE TABLE tbl_customer CASCADE');
+        $this->DB->query('TRUNCATE TABLE tbl_books CASCADE');
+        $this->DB->query('TRUNCATE TABLE tbl_tree CASCADE');
+        $this->DB->query('TRUNCATE TABLE lst_delivery_types CASCADE');
         //$this->DB->query('TRUNCATE TABLE tbl_files');
-        $this->DB->query('TRUNCATE TABLE tbl_tree');
-        $this->DB->query('TRUNCATE TABLE bnd_customer_country');
 
 
         //-----------

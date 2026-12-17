@@ -8,6 +8,9 @@ abstract class jqGrid_Export
     public $input;
     public $grid_id;
 
+    /** @var jqGrid_DB $DB - set in setExportData() */
+    public $DB;
+
     public $cols;
     public $rows;
     public $userdata;
