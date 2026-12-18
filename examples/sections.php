@@ -23,6 +23,7 @@ $_SECTIONS = array(
             'outTree' => array('en' => 'Tree grid', 'ru' => 'Вывод дерева по уровням'),
             'outTreeFull' => array('en' => 'Tree grid (Full)', 'ru' => 'Вывод дерева сразу целиком'),
             'outAdvancedSearch' => array('en' => 'Advanced Search', 'ru' => 'Продвинутый поиск'),
+            'outHscroll' => array('en' => 'Horizontal scroll (exp.)', 'ru' => 'Горизонтальная прокрутка (эксперимент)'),
         ),
     ),
 
