@@ -1288,6 +1288,33 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
      */
     protected function search()
     {
+        //------------------
+        // Standard jqGrid basic search protocol:
+        // the simple search dialog sends searchField/searchOper/searchString
+        #without this the dialog would filter nothing and the user would
+        #see "search does not work"
+        $s_field = $this->input('searchField');
+        $s_string = $this->input('searchString');
+
+        if($s_field !== null and $s_field !== '' and $s_string !== null and $s_string !== ''
+            and array_key_exists($s_field, $this->cols))
+        {
+            $s_oper = $this->input('searchOper');
+
+            $this->where[] = $this->searchAdvancedGroup(array(
+                'groupOp' => 'AND',
+                'rules' => array(
+                    array('field' => $s_field, 'op' => ($s_oper ? $s_oper : 'eq'), 'data' => $s_string),
+                ),
+            ));
+
+            return;
+        }
+
+        //------------------
+        // Per-column search (e.g. filterToolbar sends column values directly)
+        //------------------
+
         foreach($this->cols as $k => $c)
         {
             if(!isset($this->input[$k]) or $this->input[$k] === '')
