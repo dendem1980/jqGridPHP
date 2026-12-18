@@ -38,7 +38,7 @@ class jqOperUpload extends jqGrid
             ),
 
             'file_ext' => array('label' => 'Extension',
-                'db' => 'SUBSTRING(filename FROM -3 FOR 3)', //last 3 chars
+                'db' => 'RIGHT(filename, 3)', //last 3 chars
                 'width' => 10,
                 'stype' => 'select',
                 'searchoptions' => array(
@@ -83,7 +83,10 @@ class jqOperUpload extends jqGrid
 
     protected function parseRow($r)
     {
-        $r['image'] = "<img src='grids/{$this->grid_id}/{$r['id']}.{$r['file_ext']}?v={$r['version']}'>";
+        $ext = strtolower(pathinfo((string)($r['filename'] ?? ''), PATHINFO_EXTENSION));
+        if($ext === '' && !empty($r['file_ext'])) $ext = strtolower((string)$r['file_ext']);
+
+        $r['image'] = "<img src='grids/{$this->grid_id}/{$r['id']}.{$ext}?v={$r['version']}'>";
 
         return $r;
     }
