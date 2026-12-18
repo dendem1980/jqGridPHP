@@ -7,12 +7,11 @@
 class jqGrid_DB_Pgsql extends jqGrid_DB
 {
     protected $db_type = 'postgresql';
+    protected $connection = null;
 
     public function link()
     {
-        static $link = null;
-
-        if(!$link)
+        if(!$this->connection)
         {
             $connect = $this->Loader->get('db_pg_connect');
             $link = pg_connect($connect);
@@ -21,9 +20,11 @@ class jqGrid_DB_Pgsql extends jqGrid_DB
             {
                 throw new jqGrid_Exception_DB(pg_last_error());
             }
+
+            $this->connection = $link;
         }
 
-        return $link;
+        return $this->connection;
     }
 
     public function query($query)

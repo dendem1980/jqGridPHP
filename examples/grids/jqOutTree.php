@@ -2,8 +2,6 @@
 
 class jqOutTree extends jqGrid
 {
-    protected $do_count = false;
-
     #Declared to avoid dynamic property deprecation (PHP 8.2+)
     protected $level = 0;
     protected $parent_id = 0;

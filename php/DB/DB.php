@@ -62,19 +62,35 @@ abstract class jqGrid_DB
      * @param string $tblName - table name
      * @param array $ins - key => value pairs
      * @param bool $last_insert_id - if true - returns last insert id
+     * @param string|null $pkColumn - primary key column (for PostgreSQL RETURNING)
      * @return mixed
      */
-    public function insert($tblName, array $ins, $last_insert_id = false)
+    public function insert($tblName, array $ins, $last_insert_id = false, $pkColumn = null)
     {
         $tblName = jqGrid_Utils::checkAlphanum($tblName);
         $ins = $this->cleanArray($ins);
+
+        if(empty($ins))
+        {
+            throw new jqGrid_Exception('No data to insert');
+        }
 
         $q = "INSERT INTO $tblName (" . implode(', ', array_keys($ins)) . ") VALUES (" . implode(', ', $ins) . ")";
 
         #Special handling for PostgreSQL
         if($last_insert_id and $this->db_type == 'postgresql')
         {
-            $q .= ' RETURNING *';
+            $returning = '*';
+
+            #Return only the real PK column instead of relying on column order
+            if($pkColumn !== null and $pkColumn !== '')
+            {
+                $pkColumn = jqGrid_Utils::checkAlphanum($pkColumn);
+
+                if($pkColumn !== '') $returning = $pkColumn;
+            }
+
+            $q .= ' RETURNING ' . $returning;
         }
 
         $result = $this->query($q);
@@ -85,11 +101,19 @@ abstract class jqGrid_DB
             {
                 case 'postgresql':
                     $row = $this->fetch($result);
+                    if(!is_array($row)) return null;
+
+                    if($pkColumn !== null and $pkColumn !== '' and array_key_exists($pkColumn, $row))
+                    {
+                        return $row[$pkColumn];
+                    }
+
                     return array_shift($row);
                     break;
 
                 case 'mssql':
-                    return array_shift($this->fetch($this->query("SELECT @@IDENTITY AS mixLastId")));
+                    $row = $this->fetch($this->query("SELECT @@IDENTITY AS mixLastId"));
+                    return is_array($row) ? array_shift($row) : null;
                     break;
 
                 default:
@@ -250,9 +274,14 @@ abstract class jqGrid_DB
             {
                 $val = strval($v); //no escaping on specififc field
             }
-            else
+            elseif(is_null($v) or is_scalar($v))
             {
                 $val = is_null($v) ? 'NULL' : $this->quote($v);
+            }
+            else
+            {
+                $shown = is_object($v) ? get_class($v) : gettype($v);
+                throw new jqGrid_Exception("Invalid value for field '$key' ($shown)");
             }
 
             $clean[$key] = $val;

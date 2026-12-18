@@ -58,6 +58,8 @@ class jqGrid_Export_ExcelHtml extends jqGrid_Export
 
                 if(is_numeric($val)) $val = str_replace('.', ',', $val);
 
+                $val = $this->safeCellValue($val);
+
                 $t .= '<td align="' . $c['align'] . '">' . $val . '</td>';
             }
 
@@ -69,8 +71,12 @@ class jqGrid_Export_ExcelHtml extends jqGrid_Export
             $t .= '<tr>';
             foreach($this->cols as $k => $c)
             {
+                if($c['unset']) continue;
                 if($c['hidden']) continue;
-                $t .= '<td align="' . $c['align'] . '"><b>' . (isset($this->userdata['agg'][$k]) ? str_replace('.', ',', $this->userdata['agg'][$k]) : '') . '</b></td>';
+
+                $val = isset($this->userdata['agg'][$k]) ? str_replace('.', ',', $this->userdata['agg'][$k]) : '';
+
+                $t .= '<td align="' . $c['align'] . '"><b>' . $this->safeCellValue($val) . '</b></td>';
             }
             $t .= '</tr>';
         }
@@ -78,6 +84,29 @@ class jqGrid_Export_ExcelHtml extends jqGrid_Export
         $t .= '</table>';
 
         $this->html = $t;
+    }
+
+    /**
+     * Prevent spreadsheet formula injection (CSV/Excel injection)
+     * Negative numeric values are left intact
+     *
+     * @param mixed $val
+     * @return string
+     */
+    protected function safeCellValue($val)
+    {
+        $val = (string)($val ?? '');
+
+        if(is_numeric($val)) return $val;
+
+        $trimmed = ltrim($val, " \t\n\r\x0B");
+
+        if($trimmed !== '' and preg_match('/^[=+\-@]/', $trimmed))
+        {
+            return '&#39;' . $val;
+        }
+
+        return $val;
     }
 
     public function output($filename, $path = 'php://output')
