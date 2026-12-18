@@ -41,7 +41,7 @@ php -S 127.0.0.1:8088
 
 > Note: all frontend assets are vendored locally under `examples/assets/` — no external
 > CDNs required. The jqGrid library is [free-jqGrid](https://github.com/free-jqgrid/jqGrid)
-> v4.15.5 (MIT), a community continuation of jqGrid 4.x; jQuery 3.7.1, jQuery UI 1.13.2,
+> v4.15.5 (MIT), a community continuation of jqGrid 4.x; jQuery 3.8.0, jQuery UI 1.13.2,
 > jQuery Form 4.3.0, highlight.js 11.9.0 and daterangepicker 3.1 (+moment) are also vendored.
 
 Grids that need special drivers (MSSQL: `jqMssql`, Oracle: `Adapter/Oracle`) degrade with
