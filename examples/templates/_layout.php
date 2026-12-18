@@ -6,6 +6,40 @@
     <!--jQuery-->
     <script src="assets/js/jquery.min.js"></script>
 
+    <script>
+    // Minimal compat shim: utility functions removed from jQuery core in 4.0
+    // but still used internally by free-jqGrid 4.15.5 and daterangepicker 3.1.
+    // No-ops on jQuery 3.x. On the jquery4 branch this restores 3.x behavior.
+    (function ($) {
+        if (!$.isFunction) {
+            $.isFunction = function (obj) {
+                return typeof obj === "function";
+            };
+        }
+        if (!$.isArray) {
+            $.isArray = Array.isArray;
+        }
+        if (!$.trim) {
+            $.trim = function (text) {
+                return text == null ? "" : (text + "").replace(/^[\s\uFEFF\xA0]+|[\s\uFEFF\xA0]+$/g, "");
+            };
+        }
+        if (!$.parseJSON) {
+            $.parseJSON = JSON.parse;
+        }
+        if (!$.type) {
+            $.type = function (obj) {
+                if (obj == null) {
+                    return obj + "";
+                }
+                return typeof obj === "object" || typeof obj === "function" ?
+                    Object.prototype.toString.call(obj).match(/\s([a-z]+)/i)[1].toLowerCase() || "object" :
+                    typeof obj;
+            };
+        }
+    })(jQuery);
+    </script>
+
     <!--jQuery UI-->
     <script src="assets/js/jquery-ui.min.js"></script>
     <link href="assets/jquery-ui/jquery-ui.min.css" rel="stylesheet" type="text/css"/>
