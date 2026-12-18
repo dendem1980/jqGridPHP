@@ -1,4 +1,4 @@
-<div id="tabs" style="width: 800px; margin-top: 15px;">
+<div id="tabs" style="width: 100%; max-width: 800px; box-sizing: border-box; margin-top: 15px;">
     <ul>
         <li><a href="#tabs-info">Info</a></li>
         <li><a href="#tabs-php">PHP Grid</a></li>

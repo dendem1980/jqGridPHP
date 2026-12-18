@@ -2,6 +2,7 @@
 <html>
 <head>
     <title>Examples</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
     <!--jQuery-->
     <script src="assets/js/jquery.min.js"></script>
@@ -22,9 +23,6 @@
     <link href="assets/client/jqgrid-ext.css" rel="stylesheet" type="text/css"/>
     <script src="assets/client/jqgrid-ext.js"></script>
 
-    <!-- Other plugins -->
-    <script src="assets/js/jquery.form.min.js"></script>
-
     <!-- Code highlighter -->
     <script src="assets/js/highlight.min.js"></script>
     <link href="assets/css/highlight-vs.min.css" rel="stylesheet" type="text/css"/>
@@ -32,6 +30,20 @@
     <link rel="icon" href="misc/favicon.png" type="image/png">
 
     <script>
+        // Responsive width helpers (fallback when width is not yet known,
+        // e.g. very early script evaluation in some engines)
+        function __jqAvailW()
+        {
+            var w = $(window).width() || document.documentElement.clientWidth || 0;
+            return w > 0 ? w : 824;
+        }
+
+        function __jqGridW()
+        {
+            var w = __jqAvailW();
+            return w > 824 ? 800 : Math.max(280, w - 24);
+        }
+
         $.extend($.jgrid.defaults,
         {
             hoverrows:false,
@@ -39,8 +51,30 @@
             viewrecords:true,
             scrollOffset:21,
 
-            width:800,
+            width: __jqGridW(),
             height:290
+        });
+
+        // Responsive: keep grids fitted to the viewport on resize/orientation change.
+        // Grids register themselves in window.__jqGrids (see jqGrid render code).
+        var __jqFitT;
+        function __jqFitGrids()
+        {
+            var w = __jqGridW();
+            var grids = window.__jqGrids || [];
+            for(var i = 0; i < grids.length; i++)
+            {
+                var $g = grids[i];
+                if($g && $g.length && $g[0].p)
+                {
+                    $g.jqGrid('setGridWidth', w);
+                }
+            }
+        }
+        $(window).on('resize orientationchange', function ()
+        {
+            clearTimeout(__jqFitT);
+            __jqFitT = setTimeout(__jqFitGrids, 250);
         });
 
         //$.jgrid.defaults.height = '400px';
@@ -118,6 +152,56 @@
         .ui-jqgrid BUTTON {
             font-family: tahoma, arial;
         }
+
+        /* ---------- Mobile ---------- */
+        @media (max-width: 820px) {
+            body {
+                padding: 4px;
+            }
+
+            /* Stack the navigation accordion above the grid */
+            table.layout,
+            table.layout > tbody,
+            table.layout > tr,
+            table.layout > tbody > tr,
+            table.layout > tbody > tr > td {
+                display: block;
+                width: auto !important;
+            }
+
+            table.layout > tbody > tr > td.layout-main {
+                padding-left: 0 !important;
+                padding-top: 10px;
+            }
+
+            /* Bigger, touch-friendly text */
+            .ui-widget {
+                font-size: 13px;
+            }
+
+            .ui-jqgrid TR.jqgrow TD {
+                font-size: 12px;
+            }
+
+            /* 16px prevents iOS Safari from zooming into focused inputs */
+            .ui-search-table INPUT,
+            .ui-jqgrid INPUT,
+            .ui-jqgrid SELECT,
+            .ui-jqgrid TEXTAREA {
+                font-size: 16px;
+            }
+
+            /* Code samples scroll instead of stretching the page */
+            #tabs pre {
+                max-width: 100%;
+                overflow: auto;
+            }
+
+            #tabs pre code {
+                white-space: pre;
+                word-wrap: normal;
+            }
+        }
     </style>
 </head>
 
@@ -125,10 +209,10 @@
 <?php if(isset($_REQUEST['iframe'])) : ?>
     <?php require 'templates' . DIRECTORY_SEPARATOR . $grid . '.php'; ?>
     <?php else : ?>
-<table>
+<table class="layout">
     <tr>
-        <td width="260px" valign="top"><?php require 'templates' . DIRECTORY_SEPARATOR . '_accordion.php'; ?></td>
-        <td valign="top" style="padding-left: 10px;">
+        <td class="layout-side" width="260px" valign="top"><?php require 'templates' . DIRECTORY_SEPARATOR . '_accordion.php'; ?></td>
+        <td class="layout-main" valign="top" style="padding-left: 10px;">
             <?php require 'templates' . DIRECTORY_SEPARATOR . $grid . '.php'; ?>
             <?php require 'templates' . DIRECTORY_SEPARATOR . '_sources.php'; ?>
         </td>
