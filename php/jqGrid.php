@@ -1087,7 +1087,7 @@ abstract class jqGrid
      */
     protected function outputEncodeValue($c, $val)
     {
-        return htmlspecialchars($val, ENT_QUOTES);
+        return htmlspecialchars((string) ($val ?? ''), ENT_QUOTES);
     }
 
     /**
