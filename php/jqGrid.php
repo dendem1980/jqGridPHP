@@ -1253,7 +1253,10 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
         #Filter toolbar
         if($this->render_filter_toolbar)
         {
-            $code .= "\$grid.jqGrid('filterToolbar');\n";
+            #searchOnEnter:false => free-jqGrid binds "search as you type"
+            #(debounced keydown) instead of Enter-only trigger.
+            #autosearch defaults to true.
+            $code .= "\$grid.jqGrid('filterToolbar', {searchOnEnter: false});\n";
         }
 
         return $code;
