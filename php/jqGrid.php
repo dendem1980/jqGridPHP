@@ -264,15 +264,9 @@ abstract class jqGrid
                 $data = array_intersect_key($this->input, $this->cols);
                 $data = $this->operData($data);
 
-                #Manual columns (e.g. a file input) have no DB representation
-                #and must never reach the INSERT statement
-                foreach($this->cols as $col_name => $col_props)
-                {
-                    if(!empty($col_props['manual']))
-                    {
-                        unset($data[$col_name]);
-                    }
-                }
+                #Manual columns (e.g. a file input or service buttons) have no
+                #DB representation and must never reach the INSERT statement
+                $data = $this->operStripManual($data);
 
                 $id = $this->opAdd($data);
 
@@ -290,6 +284,11 @@ abstract class jqGrid
             case 'edit':
                 $data = array_intersect_key($this->input, $this->cols);
                 $data = $this->operData($data);
+
+                #Same protection as in 'add': a client that echoes back all
+                #column values (inline edit does this) must not send the
+                #manual service column into the UPDATE statement
+                $data = $this->operStripManual($data);
 
                 $this->opEdit($id, $data);
 
@@ -1008,6 +1007,27 @@ abstract class jqGrid
      */
     protected function operData($r)
     {
+        return $r;
+    }
+
+    /**
+     * (Oper) Remove manual columns from form data
+     * Manual columns (e.g. a file input or service buttons) have no
+     * 'db' representation and must never reach INSERT/UPDATE statements
+     *
+     * @param array $r - form data
+     * @return array - form data without manual columns
+     */
+    protected function operStripManual($r)
+    {
+        foreach($this->cols as $col_name => $col_props)
+        {
+            if(!empty($col_props['manual']))
+            {
+                unset($r[$col_name]);
+            }
+        }
+
         return $r;
     }
 
