@@ -38,7 +38,7 @@ class jqOperUpload extends jqGrid
             ),
 
             'file_ext' => array('label' => 'Extension',
-                'db' => 'RIGHT(filename, 3)', //last 3 chars
+                'db' => "LOWER(SUBSTRING(filename FROM '\\.([^.]+)$'))", //extension after last dot
                 'width' => 10,
                 'stype' => 'select',
                 'searchoptions' => array(
