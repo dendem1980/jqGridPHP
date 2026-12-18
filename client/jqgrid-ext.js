@@ -40,38 +40,60 @@ $.jgrid.ext =
 	},
 	ajaxFormProxy: function(opts, act)
 	{
-		opts.url = $(this).getGridParam('url');
-		opts.iframe = true;
-		
-		var $form = $('#FrmGrid_' + $(this).getGridParam('id'));
-		
+		var $grid = $(this),
+			$form = $('#FrmGrid_' + $grid.getGridParam('id'));
+
+		opts.url = $grid.getGridParam('url');
+
+		//A browser sets only the .files property of a file input after the
+		//user picks a file, never its value attribute, so we must check the property
+		var $files = $form.find(':file').filter(function()
+		{
+			return this.files && this.files.length > 0;
+		});
+
 		//use normal ajax-call when no files to upload
-		if($form.find(':file[value!=""]').length == 0)
+		if($files.length == 0)
 		{
 			$.ajax(opts);
 			return;
 		}
 
-		//Prevent non-file inputs double serialization
-		var ele = $form.find(':input').not(':file');
-		
-		ele.each(function()
+		//FormData carries the form fields (including the picked file) as multipart,
+		//so no iframe tricks and no jQuery Form plugin are needed
+		var fd = new FormData($form[0]),
+			data = opts.data || {};
+
+		//overlay the data prepared by jqGrid (oper, id, converted values),
+		//but keep the real file already present in the FormData
+		$.each(data, function(name, value)
 		{
-			$(this).data('name', $(this).attr('name'));
-			$(this).removeAttr('name');
-		});
-		
-		//Send only previously generated data + files
-		$form.ajaxSubmit(opts);
-		
-		//Set names back after form being submitted
-		setTimeout(function()
-		{
-			ele.each(function()
+			if($files.filter('[name="' + name + '"]').length)
 			{
-				$(this).attr('name', $(this).data('name'));
-			});
-		}, 200);
+				return true; //file input - the File object is already in FormData
+			}
+
+			if($.isArray(value))
+			{
+				$.each(value, function(i, v) { fd.append(name, v); });
+			}
+			else
+			{
+				fd.set(name, value);
+			}
+		});
+
+		$.ajax({
+			url         : opts.url,
+			type        : opts.type || 'POST',
+			data        : fd,
+			processData : false,
+			contentType : false,
+			dataType    : opts.dataType,
+			success     : opts.success,
+			error       : opts.error,
+			complete    : opts.complete
+		});
 	}
 };
 

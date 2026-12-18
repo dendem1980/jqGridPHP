@@ -1828,6 +1828,8 @@ class upload {
      */
     var $language;
 
+    var $lang;
+
     /**
      * Init or re-init all the processing variables to their default values
      *
@@ -1856,6 +1858,9 @@ class upload {
 
         $val = trim(ini_get('upload_max_filesize'));
         $last = strtolower($val[strlen($val)-1]);
+        //PHP 8: a trailing-size string like "10M" is no longer silently cast to number,
+        //so strip the suffix explicitly before the multiplications below
+        $val = (int) $val;
         switch($last) {
             case 'g':
                 $val *= 1024;
@@ -2031,7 +2036,9 @@ class upload {
      *    or   string $file Local filename
      * @param  string $lang Optional language code
      */
-    function upload($file, $lang = 'en_GB') {
+    /* PHP 8 no longer treats a method named after the class as a constructor,
+       so the old PHP4-style constructor had to become __construct() */
+    public function __construct($file, $lang = 'en_GB') {
 
         $this->version            = '0.26';
 

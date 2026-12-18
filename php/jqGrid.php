@@ -264,6 +264,16 @@ abstract class jqGrid
                 $data = array_intersect_key($this->input, $this->cols);
                 $data = $this->operData($data);
 
+                #Manual columns (e.g. a file input) have no DB representation
+                #and must never reach the INSERT statement
+                foreach($this->cols as $col_name => $col_props)
+                {
+                    if(!empty($col_props['manual']))
+                    {
+                        unset($data[$col_name]);
+                    }
+                }
+
                 $id = $this->opAdd($data);
 
                 #Not auto increment -> build new_id from data
@@ -1217,7 +1227,11 @@ var pager = "#' . $data['pager_id'] . '";
 var $grid = $("#' . $data['id'] . '");
 var $' . $data['id'] . ' = $grid;
 
-$grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof(' . $data['extend'] . ') == "undefined" ? {} : ' . $data['extend'] . "));\n";
+$grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof(' . $data['extend'] . ') == "undefined" ? {} : ' . $data['extend'] . "));
+
+// Register grid for responsive resize handling (see templates/_layout.php)
+(window.__jqGrids = window.__jqGrids || []).push(\$grid);
+";
 
         #Event binder
         $code .= "\$grid.jqGrid('extBindEvents');\n";
