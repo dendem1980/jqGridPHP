@@ -264,6 +264,10 @@ abstract class jqGrid
                 $data = array_intersect_key($this->input, $this->cols);
                 $data = $this->operData($data);
 
+                #Manual columns (e.g. a file input or service buttons) have no
+                #DB representation and must never reach the INSERT statement
+                $data = $this->operStripManual($data);
+
                 $id = $this->opAdd($data);
 
                 #Not auto increment -> build new_id from data
@@ -280,6 +284,11 @@ abstract class jqGrid
             case 'edit':
                 $data = array_intersect_key($this->input, $this->cols);
                 $data = $this->operData($data);
+
+                #Same protection as in 'add': a client that echoes back all
+                #column values (inline edit does this) must not send the
+                #manual service column into the UPDATE statement
+                $data = $this->operStripManual($data);
 
                 $this->opEdit($id, $data);
 
@@ -1002,6 +1011,27 @@ abstract class jqGrid
     }
 
     /**
+     * (Oper) Remove manual columns from form data
+     * Manual columns (e.g. a file input or service buttons) have no
+     * 'db' representation and must never reach INSERT/UPDATE statements
+     *
+     * @param array $r - form data
+     * @return array - form data without manual columns
+     */
+    protected function operStripManual($r)
+    {
+        foreach($this->cols as $col_name => $col_props)
+        {
+            if(!empty($col_props['manual']))
+            {
+                unset($r[$col_name]);
+            }
+        }
+
+        return $r;
+    }
+
+    /**
      * (Oper) Hook after opAdd and opEdit
      * Useful for uploading images after processing other data etc.
      *
@@ -1087,7 +1117,7 @@ abstract class jqGrid
      */
     protected function outputEncodeValue($c, $val)
     {
-        return htmlspecialchars($val, ENT_QUOTES);
+        return htmlspecialchars((string) ($val ?? ''), ENT_QUOTES);
     }
 
     /**
@@ -1217,7 +1247,11 @@ var pager = "#' . $data['pager_id'] . '";
 var $grid = $("#' . $data['id'] . '");
 var $' . $data['id'] . ' = $grid;
 
-$grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof(' . $data['extend'] . ') == "undefined" ? {} : ' . $data['extend'] . "));\n";
+$grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof(' . $data['extend'] . ') == "undefined" ? {} : ' . $data['extend'] . "));
+
+// Register grid for responsive resize handling (see templates/_layout.php)
+(window.__jqGrids = window.__jqGrids || []).push(\$grid);
+";
 
         #Event binder
         $code .= "\$grid.jqGrid('extBindEvents');\n";
@@ -1253,7 +1287,10 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
         #Filter toolbar
         if($this->render_filter_toolbar)
         {
-            $code .= "\$grid.jqGrid('filterToolbar');\n";
+            #searchOnEnter:false => free-jqGrid binds "search as you type"
+            #(debounced keydown) instead of Enter-only trigger.
+            #autosearch defaults to true.
+            $code .= "\$grid.jqGrid('filterToolbar', {searchOnEnter: false});\n";
         }
 
         return $code;
@@ -1271,6 +1308,33 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
      */
     protected function search()
     {
+        //------------------
+        // Standard jqGrid basic search protocol:
+        // the simple search dialog sends searchField/searchOper/searchString
+        #without this the dialog would filter nothing and the user would
+        #see "search does not work"
+        $s_field = $this->input('searchField');
+        $s_string = $this->input('searchString');
+
+        if($s_field !== null and $s_field !== '' and $s_string !== null and $s_string !== ''
+            and array_key_exists($s_field, $this->cols))
+        {
+            $s_oper = $this->input('searchOper');
+
+            $this->where[] = $this->searchAdvancedGroup(array(
+                'groupOp' => 'AND',
+                'rules' => array(
+                    array('field' => $s_field, 'op' => ($s_oper ? $s_oper : 'eq'), 'data' => $s_string),
+                ),
+            ));
+
+            return;
+        }
+
+        //------------------
+        // Per-column search (e.g. filterToolbar sends column values directly)
+        //------------------
+
         foreach($this->cols as $k => $c)
         {
             if(!isset($this->input[$k]) or $this->input[$k] === '')

@@ -35,8 +35,13 @@ class jqMiscDatepickers extends jqGrid
                 'width' => 20,
                 'searchoptions' => array('dataInit' => $this->initDateRangePicker(array(
                     'minDate' => '2011-01-01',
-                    'maxDate' => '2011-06-10',
+                    //No maxDate: the old '2011-06-10' cap locked the year/month
+                    //navigation arrows inside a half-year window, so users could
+                    //not reach any other month or year at all
                     'format' => 'YYYY-MM-DD',
+                    //explicit month/year dropdowns in the calendar header -
+                    //the small "<" ">" arrows alone are easy to miss
+                    'showDropdowns' => true,
                     'ranges' => array(
                         'January 2011' => array('2011-01-01', '2011-02-01'),
                         'February 2011' => array('2011-02-01', '2011-03-01'),
