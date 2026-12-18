@@ -69,7 +69,7 @@ class jqGridLoader
             #Loader exception
             else
             {
-                return $e;
+                throw $e;
             }
         }
     }
@@ -105,14 +105,25 @@ class jqGridLoader
      */
     public function load($name)
     {
-        $file = $this->settings['grid_path'] . $name . '.php';
+        if(!is_string($name) or $name === '')
+        {
+            throw new jqGrid_Exception_Render('Invalid grid name');
+        }
 
-        if(!is_file($file))
+        $grid_path = $this->settings['grid_path'];
+        $base = realpath($grid_path);
+        $file = $grid_path . $name . '.php';
+        $real = is_file($file) ? realpath($file) : false;
+
+        #Prevent path traversal outside the configured grid directory
+        if($base === false or $real === false
+            or strpos($real, rtrim($base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) !== 0
+            or !is_file($real))
         {
             throw new jqGrid_Exception_Render($name . ' not found!');
         }
 
-        require_once $file;
+        require_once $real;
         return new $name($this);
     }
 
@@ -162,21 +173,52 @@ class jqGridLoader
      */
     public function autorun()
     {
-        $name = isset($_REQUEST[$this->settings['input_grid']]) ? $_REQUEST[$this->settings['input_grid']] : '';
+        #Do not use $_REQUEST: it also includes cookies
+        $req = array_merge($_GET, $_POST);
+        $name = isset($req[$this->settings['input_grid']]) ? $req[$this->settings['input_grid']] : '';
 
         if($name)
         {
-            if(isset($_REQUEST[$this->settings['input_oper']]))
+            try
             {
-                $this->oper($name, $_REQUEST[$this->settings['input_oper']]);
+                if(isset($req[$this->settings['input_oper']]))
+                {
+                    $this->oper($name, $req[$this->settings['input_oper']]);
+                }
+                else
+                {
+                    $this->output($name);
+                }
             }
-            else
+            catch(jqGrid_Exception $e)
             {
-                $this->output($name);
+                $this->sendException($e);
             }
 
             exit;
         }
+    }
+
+    /**
+     * Send exception as JSON when no grid instance is available
+     *
+     * @param jqGrid_Exception $e
+     * @return void
+     */
+    protected function sendException(jqGrid_Exception $e)
+    {
+        if(!headers_sent())
+        {
+            $encoding = $this->settings['encoding'] ? $this->settings['encoding'] : 'utf-8';
+            header("Content-type: application/json; charset=$encoding");
+        }
+
+        echo jqGrid_Utils::jsonEncode(array(
+            'error' => 1,
+            'error_msg' => $e->getMessage(),
+            'error_code' => $e->getCode(),
+            'error_type' => $e->getExceptionType(),
+        ));
     }
 
     /**

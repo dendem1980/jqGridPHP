@@ -5,12 +5,15 @@
 
 class jqGrid_DB_Pdo extends jqGrid_DB
 {
+    protected $connection = null;
+
     public function __construct(jqGridLoader $loader)
     {
         parent::__construct($loader);
 
-        $dsn = $loader->get('pdo_dsn');
-        $prefix = substr($dsn, 0, strpos($dsn, ':'));
+        $dsn = (string)$loader->get('pdo_dsn');
+        $pos = strpos($dsn, ':');
+        $prefix = ($pos === false) ? '' : substr($dsn, 0, $pos);
 
         #Normalize DSN prefix to the internal db_type names used across the library
         switch($prefix)
@@ -33,9 +36,7 @@ class jqGrid_DB_Pdo extends jqGrid_DB
 
     public function link()
     {
-        static $link = null;
-
-        if($link) return $link;
+        if($this->connection) return $this->connection;
 
         $dsn = $this->Loader->get('pdo_dsn');
         $user = $this->Loader->get('pdo_user');
@@ -44,15 +45,15 @@ class jqGrid_DB_Pdo extends jqGrid_DB
 
         try
         {
-            $link = new PDO($dsn, $user, $pass, $opts);
-            $link->setAttribute(PDO::ATTR_ERRMODE, 2);
+            $this->connection = new PDO($dsn, $user, $pass, $opts);
+            $this->connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         }
         catch(PDOException $e)
         {
             throw new jqGrid_Exception_DB($e->getMessage(), null, $e->getCode());
         }
 
-        return $link;
+        return $this->connection;
     }
 
     public function query($sql)

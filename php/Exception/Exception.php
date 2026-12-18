@@ -16,7 +16,7 @@ class jqGrid_Exception extends Exception
             $code = 0;
         }
 
-        return parent::__construct($message, (int)$code);
+        parent::__construct($message, (int)$code);
     }
 
     public function getData()
