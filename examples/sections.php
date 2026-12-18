@@ -5,6 +5,8 @@ $_SECTIONS = array(
         'name' => array('en' => 'General', 'ru' => 'Основные'),
         'items' => array(
             'simple' => array('en' => 'Basic grid', 'ru' => 'Базовая таблица'),
+            'cellEdit' => array('en' => 'Edit on cell click', 'ru' => 'Редактирование по клику на ячейку'),
+            'inlineEdit' => array('en' => 'Inline row edit', 'ru' => 'Инлайн-редактирование строки'),
             'cols' => array('en' => 'New column options', 'ru' => 'Новые опции колонок'),
             'renderData' => array('en' => 'Passing render data', 'ru' => 'Передача render data'),
             //'csv'     => 'Alternative data source',
