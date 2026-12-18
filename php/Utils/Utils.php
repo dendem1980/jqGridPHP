@@ -14,30 +14,31 @@ class jqGrid_Utils
      */
     public static function jsonEncode($a = false)
     {
-        static $jsonReplaces = array(
-            array("\\", "/", "\n", "\t", "\r", "\b", "\f", '"'),
-            array('\\\\', '\\/', '\\n', '\\t', '\\r', '\\b', '\\f', '\"')
-        );
-
         if(is_null($a)) return 'null';
         if($a === false) return 'false';
         if($a === true) return 'true';
 
-        if(is_scalar($a))
-        {
-            if(is_float($a))
-            {
-                $a = str_replace(",", ".", strval($a));
-            }
+        #Numbers must stay numbers in JSON, not quoted strings
+        if(is_int($a)) return (string)$a;
 
-            return '"' . str_replace($jsonReplaces[0], $jsonReplaces[1], $a) . '"';
+        if(is_float($a))
+        {
+            if(is_nan($a) or is_infinite($a)) return 'null';
+
+            return str_replace(',', '.', strval($a));
         }
+
+        if(is_string($a)) return self::jsonEncodeString($a);
 
         #Special internal data structure - no escaping
         if(is_object($a) and $a instanceof jqGrid_Data)
         {
             return strval($a);
         }
+
+        if(is_object($a)) $a = (array)$a;
+
+        if(!is_array($a)) return 'null';
 
         $isList = true;
 
@@ -65,11 +66,43 @@ class jqGrid_Utils
         {
             foreach($a as $k => $v)
             {
-                $result[] = self::jsonEncode($k) . ': ' . self::jsonEncode($v);
+                #Object keys are always strings in JSON even if PHP key is int
+                $result[] = self::jsonEncodeString((string)$k) . ': ' . self::jsonEncode($v);
             }
 
             return '{ ' . implode(', ', $result) . ' }';
         }
+    }
+
+    /**
+     * Encode string as JSON string literal
+     *
+     * Handles quotes, slashes, standard escapes, remaining control
+     * characters and JS line separators U+2028/U+2029.
+     *
+     * @static
+     * @param string $s
+     * @return string
+     */
+    protected static function jsonEncodeString($s)
+    {
+        static $jsonReplaces = array(
+            array("\\", "/", "\n", "\t", "\r", "\b", "\f", '"'),
+            array('\\\\', '\\/', '\\n', '\\t', '\\r', '\\b', '\\f', '\"')
+        );
+
+        $s = str_replace($jsonReplaces[0], $jsonReplaces[1], (string)$s);
+
+        #Other control characters (0x00-0x1f) must be \uXXXX escaped
+        $s = preg_replace_callback('/[\x00-\x1f]/', function($m)
+        {
+            return sprintf('\\u%04x', ord($m[0]));
+        }, $s);
+
+        #JS line separators break string literals in older engines
+        $s = str_replace(array("\xE2\x80\xA8", "\xE2\x80\xA9"), array('\\u2028', '\\u2029'), $s);
+
+        return '"' . $s . '"';
     }
 
     /**
@@ -84,14 +117,39 @@ class jqGrid_Utils
      */
     public static function checkAlphanum($val, $additional = '')
     {
-        static $mask = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_';
-
-        if($val and strspn($val, $mask . $additional) != strlen($val))
+        if($val === null or $val === '')
         {
-            throw new jqGrid_Exception('Alphanum check failed on value: ' . $val);
+            return $val;
         }
 
-        return $val;
+        if(!is_scalar($val) or !self::isAlphanum($val, $additional))
+        {
+            $shown = is_scalar($val) ? (string)$val : gettype($val);
+            throw new jqGrid_Exception('Alphanum check failed on value: ' . $shown);
+        }
+
+        return (string)$val;
+    }
+
+    /**
+     * Non-throwing version of checkAlphanum()
+     *
+     * @static
+     * @param mixed $val
+     * @param string $additional
+     * @return bool
+     */
+    public static function isAlphanum($val, $additional = '')
+    {
+        static $mask = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_';
+
+        if(!is_scalar($val)) return false;
+
+        $val = (string)$val;
+
+        if($val === '') return true;
+
+        return strspn($val, $mask . $additional) == strlen($val);
     }
 
     /**
@@ -126,7 +184,14 @@ class jqGrid_Utils
     {
         foreach($arr as $k => &$v)
         {
-            $v = iconv($enc_from, $enc_to, $v);
+            if(is_array($v))
+            {
+                $v = self::arrayIconv($v, $enc_from, $enc_to);
+            }
+            elseif(is_string($v))
+            {
+                $v = iconv($enc_from, $enc_to, $v);
+            }
         }
 
         return $arr;

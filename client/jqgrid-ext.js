@@ -368,14 +368,14 @@ $.jgrid.extend(
 	{
 		return this.each(function(type)
 		{
-			$grid = $(this);
+			var $grid = $(this);
 			
 			var url  = $grid.jqGrid('getGridParam', 'url');
 			var postData = $grid.jqGrid('getGridParam', 'postData');
 			
 			var $frame = $('<iframe src="' + url + '&' + $.param($.extend(null, postData, {'_out' : 'export'}, data)) + '" style="display:none;"></iframe>');
 			
-			$frame.load(function()
+			$frame.on('load', function()
 			{
 				if($.isFunction(success))
 				{

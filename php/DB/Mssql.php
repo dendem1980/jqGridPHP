@@ -7,12 +7,11 @@
 class jqGrid_DB_Mssql extends jqGrid_DB
 {
     protected $db_type = 'mssql';
+    protected $connection = null;
 
     public function link()
     {
-        static $link = null;
-
-        if(!$link)
+        if(!$this->connection)
         {
             $host = $this->Loader->get('db_host');
             $user = $this->Loader->get('db_user');
@@ -30,9 +29,11 @@ class jqGrid_DB_Mssql extends jqGrid_DB
             {
                 $this->throwMssqlException();
             }
+
+            $this->connection = $link;
         }
 
-        return $link;
+        return $this->connection;
     }
 
     public function query($query)

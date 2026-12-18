@@ -22,7 +22,7 @@ class jqGrid_Data_Value extends jqGrid_Data
 
         foreach($this->data as $k => $v)
         {
-            $base[] = $k . ':' . $v;
+            $base[] = addcslashes((string)$k, "\"\\") . ':' . addcslashes((string)$v, "\"\\");
         }
 
         return '"' . implode(';', $base) . '"';

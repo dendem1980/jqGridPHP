@@ -97,7 +97,11 @@ abstract class jqGrid
             ),
         ),
 
-        'reserved_col_names' => array('page', 'sidx', 'sord', 'nd', 'oper', 'filters', 'rd'),
+        'reserved_col_names' => array(
+            'page', 'sidx', 'sord', 'nd', 'oper', 'filters', 'rd',
+            'rows', 'searchField', 'searchOper', 'searchString',
+            'export', 'jqgrid',
+        ),
     );
 
     protected $reserved_col_names;
@@ -210,6 +214,13 @@ abstract class jqGrid
         if($this->do_agg)
         {
             $this->getDataAgg();
+
+            #Total row count is known before fetching rows: clamp page
+            #so the ROWS query uses the same page that is reported back
+            if(is_null($this->count) and isset($this->agg['_count']))
+            {
+                $this->setRowCount();
+            }
         }
 
         //----------------
@@ -255,26 +266,40 @@ abstract class jqGrid
      */
     public function oper($oper)
     {
+        if(!is_scalar($oper))
+        {
+            throw new jqGrid_Exception('Invalid operation name');
+        }
+
         $id = $this->input('_id');
+
+        if(!is_null($id) and !is_scalar($id))
+        {
+            throw new jqGrid_Exception('Invalid primary key value');
+        }
+
         $oper = strval($oper);
 
         switch($oper)
         {
             case 'add':
                 $data = array_intersect_key($this->input, $this->cols);
+                $data = $this->operFilterEditable($data);
                 $data = $this->operData($data);
 
                 #Manual columns (e.g. a file input or service buttons) have no
                 #DB representation and must never reach the INSERT statement
                 $data = $this->operStripManual($data);
 
+                $new_id = null;
+                $computed_id = empty($this->primary_key_auto_increment)
+                    ? $this->implodePrimaryKey($data)
+                    : null;
+
                 $id = $this->opAdd($data);
 
                 #Not auto increment -> build new_id from data
-                if(empty($this->primary_key_auto_increment))
-                {
-                    $id = $this->implodePrimaryKey($data);
-                }
+                if(!empty($computed_id)) $id = $computed_id;
 
                 $this->response['new_id'] = $id;
 
@@ -283,6 +308,7 @@ abstract class jqGrid
 
             case 'edit':
                 $data = array_intersect_key($this->input, $this->cols);
+                $data = $this->operFilterEditable($data);
                 $data = $this->operData($data);
 
                 #Same protection as in 'add': a client that echoes back all
@@ -360,6 +386,8 @@ abstract class jqGrid
         //-----------------
         // Render colModel
         //-----------------
+
+        $colModel = array();
 
         foreach($this->cols as $k => $c)
         {
@@ -775,10 +803,17 @@ abstract class jqGrid
     {
         $this->page = max(1, intval($this->input('page', 1)));
         $this->limit = max(-1, intval($this->input('rows', 0)));
-        $this->sidx = $this->input('sidx') ? jqGrid_Utils::checkAlphanum($this->input('sidx')) : $this->primary_key[0];
-        $this->sord = in_array($this->input('sord'), array('asc', 'desc')) ? $this->input('sord') : 'asc';
 
-        $this->out = $this->input('_out', 'json');
+        $sidx = $this->input('sidx');
+        $this->sidx = (is_scalar($sidx) and $sidx !== '')
+            ? jqGrid_Utils::checkAlphanum((string)$sidx)
+            : $this->primary_key[0];
+
+        $sord = $this->input('sord');
+        $this->sord = (is_scalar($sord) and in_array($sord, array('asc', 'desc'), true)) ? $sord : 'asc';
+
+        $out = $this->input('_out', 'json');
+        $this->out = is_scalar($out) ? (string)$out : 'json';
     }
 
     /**
@@ -787,12 +822,48 @@ abstract class jqGrid
      */
     protected function getDataAgg()
     {
-        $query = $this->buildQueryAgg($this->query_agg ? $this->query_agg : $this->query);
-        $result = $this->DB->query($query);
+        $source = $this->query_agg ? $this->query_agg : $this->query;
 
-        $this->agg = $this->DB->fetch($result);
+        #A custom query with GROUP BY cannot be counted by simply
+        #replacing {fields} with count(*): that counts rows inside the
+        #first group only. Wrap the grouped query into a subquery instead.
+        if(!$this->query_agg
+            and preg_match('/\bGROUP\s+BY\b/i', (string)$source)
+            and !$this->hasDbAggCols())
+        {
+            $inner = strtr($source, array(
+                $this->query_placeholders['where'] => $this->buildWhere($this->where, $this->where_glue, 'agg'),
+                $this->query_placeholders['fields'] => '1',
+            ));
+
+            $query = "SELECT count(*) AS _count FROM (\n" . rtrim($inner, " \t\n\r;") . "\n) AS _jqgrid_agg";
+        }
+        else
+        {
+            $query = $this->buildQueryAgg($source);
+        }
+
+        $result = $this->DB->query($query);
+        $agg = $this->DB->fetch($result);
+
+        $this->agg = is_array($agg) ? $agg : array();
 
         $this->debug['query_agg'] = $query;
+    }
+
+    /**
+     * (Output) Whether any column has db_agg expression set
+     *
+     * @return bool
+     */
+    protected function hasDbAggCols()
+    {
+        foreach($this->cols as $c)
+        {
+            if(!empty($c['db_agg'])) return true;
+        }
+
+        return false;
     }
 
     /**
@@ -944,7 +1015,7 @@ abstract class jqGrid
             throw new jqGrid_Exception('Table is not defined');
         }
 
-        return $this->DB->insert($this->table, $ins, true);
+        return $this->DB->insert($this->table, $this->operMapDb($ins), true, $this->primaryKeyDbColumn(0));
     }
 
     /**
@@ -961,7 +1032,12 @@ abstract class jqGrid
             throw new jqGrid_Exception('Table is not defined');
         }
 
-        $this->DB->update($this->table, $upd, $this->explodePrimaryKey($id));
+        if($id === null or $id === '')
+        {
+            throw new jqGrid_Exception('Primary key is not defined');
+        }
+
+        $this->DB->update($this->table, $this->operMapDb($upd), $this->explodePrimaryKey($id));
     }
 
     /**
@@ -975,6 +1051,11 @@ abstract class jqGrid
         if(empty($this->table))
         {
             throw new jqGrid_Exception('Table is not defined');
+        }
+
+        if($id === null or $id === '')
+        {
+            throw new jqGrid_Exception('Primary key is not defined');
         }
 
         $where = array();
@@ -1029,6 +1110,108 @@ abstract class jqGrid
         }
 
         return $r;
+    }
+
+    /**
+     * (Oper) Keep only server-editable columns from form data
+     * A client can post any field regardless of colModel 'editable'
+     *
+     * @param array $r - form data
+     * @return array - form data without non-editable columns
+     */
+    protected function operFilterEditable($r)
+    {
+        foreach($r as $k => $v)
+        {
+            if(empty($this->cols[$k]['editable']))
+            {
+                unset($r[$k]);
+            }
+        }
+
+        return $r;
+    }
+
+    /**
+     * (Oper) Map grid column names to DB column names for INSERT/UPDATE
+     *
+     * @param array $r - form data keyed by grid column names
+     * @return array - form data keyed by DB column names
+     */
+    protected function operMapDb($r)
+    {
+        $map = array();
+
+        foreach($r as $k => $v)
+        {
+            if(!isset($this->cols[$k])) continue;
+
+            $db_col = $this->operColumnDb($k);
+
+            if($db_col !== null and $db_col !== '')
+            {
+                $map[$db_col] = $v;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * (Oper) Resolve DB column to write for a grid column
+     *
+     * Supports plain identifiers and alias-qualified columns ('oi.price').
+     * Expressions (e.g. 'size / 1024') cannot be written directly, so the
+     * grid column name is used as a fallback (e.g. for SELECT-only aliases
+     * whose data is actually stored in a same-named column).
+     *
+     * @param string $col_name - grid column name
+     * @return string|null
+     */
+    protected function operColumnDb($col_name)
+    {
+        if(!isset($this->cols[$col_name])) return null;
+
+        $db = isset($this->cols[$col_name]['db']) ? trim((string)$this->cols[$col_name]['db']) : '';
+
+        if($db === '') return $col_name;
+
+        #alias.column
+        if(strpos($db, '.') !== false)
+        {
+            $parts = explode('.', $db);
+
+            if(count($parts) == 2
+                and jqGrid_Utils::isAlphanum($parts[0])
+                and jqGrid_Utils::isAlphanum($parts[1]))
+            {
+                return $parts[1];
+            }
+
+            return $col_name;
+        }
+
+        #plain identifier
+        if(jqGrid_Utils::isAlphanum($db))
+        {
+            return $db;
+        }
+
+        #expression (SELECT-only): fall back to grid column name
+        return $col_name;
+    }
+
+    /**
+     * (Oper) DB column name of the N-th primary key column
+     *
+     * @param integer $idx
+     * @return string|null
+     */
+    protected function primaryKeyDbColumn($idx = 0)
+    {
+        if(!isset($this->primary_key[$idx])) return null;
+
+        return $this->operColumnDb($this->primary_key[$idx]);
     }
 
     /**
@@ -1093,7 +1276,14 @@ abstract class jqGrid
      */
     protected function outExport()
     {
-        $type = jqGrid_Utils::checkAlphanum($this->input('export'));
+        $type = $this->input('export');
+
+        if(!is_scalar($type))
+        {
+            throw new jqGrid_Exception('Invalid export type');
+        }
+
+        $type = jqGrid_Utils::checkAlphanum((string)$type);
 
         $class = 'jqGrid_Export_' . ucfirst($type);
 
@@ -1117,7 +1307,10 @@ abstract class jqGrid
      */
     protected function outputEncodeValue($c, $val)
     {
-        return htmlspecialchars((string) ($val ?? ''), ENT_QUOTES);
+        $encoding = $this->Loader->get('encoding');
+        if(!$encoding) $encoding = 'UTF-8';
+
+        return htmlspecialchars((string) ($val ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, $encoding);
     }
 
     /**
@@ -1280,7 +1473,8 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
             #Excel button
             if(isset($data['nav']['excel']) and $data['nav']['excel'])
             {
-                $code .= "\$grid.jqGrid('navButtonAdd', pager, {caption: '{$data['nav']['exceltext']}', title: '{$data['nav']['exceltext']}', icon: 'ui-extlink', onClickButton: function(){ \$(this).jqGrid('extExport', {'export' : 'ExcelHtml', 'rows': -1}); }});\n";
+                $excel_text = isset($data['nav']['exceltext']) ? $data['nav']['exceltext'] : 'Excel';
+                $code .= "\$grid.jqGrid('navButtonAdd', pager, {caption: " . jqGrid_Utils::jsonEncode($excel_text) . ", title: " . jqGrid_Utils::jsonEncode($excel_text) . ", icon: 'ui-extlink', onClickButton: function(){ \$(this).jqGrid('extExport', {'export' : 'ExcelHtml', 'rows': -1}); }});\n";
             }
         }
 
@@ -1316,15 +1510,19 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
         $s_field = $this->input('searchField');
         $s_string = $this->input('searchString');
 
-        if($s_field !== null and $s_field !== '' and $s_string !== null and $s_string !== ''
-            and array_key_exists($s_field, $this->cols))
+        if(is_string($s_field) and $s_field !== '' and is_scalar($s_string)
+            and (string)$s_string !== '' and array_key_exists($s_field, $this->cols))
         {
             $s_oper = $this->input('searchOper');
 
             $this->where[] = $this->searchAdvancedGroup(array(
                 'groupOp' => 'AND',
                 'rules' => array(
-                    array('field' => $s_field, 'op' => ($s_oper ? $s_oper : 'eq'), 'data' => $s_string),
+                    array(
+                        'field' => $s_field,
+                        'op' => (is_scalar($s_oper) and $s_oper !== '') ? (string)$s_oper : 'eq',
+                        'data' => (string)$s_string,
+                    ),
                 ),
             ));
 
@@ -1350,12 +1548,25 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
                 foreach($val as $kk => $vv)
                 {
                     jqGrid_Utils::checkAlphanum($kk);
+
+                    if(!is_scalar($vv))
+                    {
+                        unset($val[$kk]);
+                        continue;
+                    }
+
                     $val[$kk] = $this->searchCleanVal($vv);
                 }
+
+                if(empty($val)) continue;
+            }
+            elseif(is_scalar($val))
+            {
+                $val = $this->searchCleanVal($val);
             }
             else
             {
-                $val = $this->searchCleanVal($val);
+                continue;
             }
 
             //------------------
@@ -1384,14 +1595,14 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
     {
         $filters = $this->input('filters');
 
-        if(empty($filters))
+        if(empty($filters) or !is_string($filters))
         {
             return;
         }
 
         $filters = json_decode($filters, true);
 
-        if(empty($filters))
+        if(!is_array($filters) or empty($filters))
         {
             return;
         }
@@ -1431,8 +1642,13 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
             'nc' => "NOT LIKE '%{data}%'",
         );
 
+        if(!is_array($row)) return $this->where_empty;
+
         $row = array_merge($base, $row);
-        $row['groupOp'] = in_array($row['groupOp'], array('AND', 'OR')) ? $row['groupOp'] : 'AND';
+        $row['groupOp'] = (is_string($row['groupOp']) and in_array($row['groupOp'], array('AND', 'OR'))) ? $row['groupOp'] : 'AND';
+
+        if(!is_array($row['rules']))  $row['rules'] = array();
+        if(!is_array($row['groups'])) $row['groups'] = array();
 
         $wh = array();
 
@@ -1442,14 +1658,24 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
 
         foreach($row['rules'] as $r)
         {
-            if(!array_key_exists($r['field'], $this->cols))
+            if(!is_array($r)) continue;
+
+            $field = isset($r['field']) ? $r['field'] : null;
+            $op = isset($r['op']) && is_scalar($r['op']) ? (string)$r['op'] : '';
+            $raw = isset($r['data']) ? $r['data'] : '';
+
+            if(!is_string($field) or !array_key_exists($field, $this->cols))
             {
                 continue;
             }
 
-            $op = $r['op'];
-            $c = $this->cols[$r['field']];
-            $data = $this->searchCleanVal($r['data']);
+            if(!is_scalar($raw))
+            {
+                continue;
+            }
+
+            $c = $this->cols[$field];
+            $data = $this->searchCleanVal($raw);
 
             //-------------
             // Empty data? Skip this rule!
@@ -1519,6 +1745,8 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
 
         foreach($row['groups'] as $g)
         {
+            if(!is_array($g)) continue;
+
             $wh[] = $this->searchAdvancedGroup($g);
         }
 
@@ -1540,8 +1768,13 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
      */
     protected function searchCleanVal($val)
     {
-        $val = trim($val);
+        $val = trim((string)$val);
         $val = $this->DB->quote($val);
+
+        if(!is_string($val) or $val === '')
+        {
+            return '';
+        }
 
         #Strip quotes for easier values handling
         $start = (strpos($val, "E'") === 0) ? 2 : 1;
@@ -1821,12 +2054,23 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
      */
     protected function explodePrimaryKey($primary_key)
     {
-        $pk_parts = explode($this->primary_key_glue, strval($primary_key));
+        $primary_key = strval($primary_key);
+
+        #Single-column PK: the value is used as is, so it may contain
+        #any characters, including the glue character itself
+        if(count($this->primary_key) == 1)
+        {
+            return array($this->primary_key[0] => $primary_key);
+        }
+
+        $pk_parts = explode($this->primary_key_glue, $primary_key);
 
         if(count($this->primary_key) != count($pk_parts))
         {
             throw new jqGrid_Exception('Incorrect format of primary key');
         }
+
+        $pk_parts = array_map('rawurldecode', $pk_parts);
 
         return array_combine($this->primary_key, $pk_parts);
     }
@@ -1839,11 +2083,59 @@ $grid.jqGrid($.extend(' . jqGrid_Utils::jsonEncode($data['options']) . ', typeof
      */
     protected function implodePrimaryKey($row)
     {
+        $pk_parts = array();
+
         foreach($this->primary_key as $k)
         {
-            $pk_parts[] = $row[$k];
+            $pk_parts[] = isset($row[$k]) ? $row[$k] : null;
         }
 
-        return implode($this->primary_key_glue, $pk_parts);
+        if(count($pk_parts) == 1)
+        {
+            return strval($pk_parts[0]);
+        }
+
+        #Composite PK: escape parts so the glue character inside a value
+        #does not break explodePrimaryKey()
+        $encoded = array();
+
+        foreach($pk_parts as $part)
+        {
+            $encoded[] = $this->encodePrimaryKeyPart($part);
+        }
+
+        return implode($this->primary_key_glue, $encoded);
+    }
+
+    /**
+     * Escape a single composite primary key part
+     * Keeps only ASCII alphanumerics that are not part of the glue;
+     * everything else is percent-encoded and restored by rawurldecode()
+     *
+     * @param mixed $val
+     * @return string
+     */
+    protected function encodePrimaryKeyPart($val)
+    {
+        $val = (string)$val;
+        $glue = (string)$this->primary_key_glue;
+        $mask = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        $encoded = '';
+
+        for($i = 0, $len = strlen($val); $i < $len; $i++)
+        {
+            $ch = $val[$i];
+
+            if(strpos($mask, $ch) !== false and strpos($glue, $ch) === false)
+            {
+                $encoded .= $ch;
+            }
+            else
+            {
+                $encoded .= sprintf('%%%02X', ord($ch));
+            }
+        }
+
+        return $encoded;
     }
 }

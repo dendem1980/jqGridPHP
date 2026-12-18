@@ -13,7 +13,7 @@ abstract class jqGrid_Adapter_Mssql extends jqGrid
     {
         $fields = parent::buildFields($cols);
 
-        if($this->limit > -1)
+        if($this->limit > 0)
         {
             $fields .= ', ROW_NUMBER() OVER (' . $this->buildOrderBy($this->sidx, $this->sord) . ') AS _rownum';
         }
@@ -25,7 +25,7 @@ abstract class jqGrid_Adapter_Mssql extends jqGrid
     {
         $query = parent::buildQueryRows($q);
 
-        if($this->limit > -1)
+        if($this->limit > 0)
         {
             $offset_min = max($this->page * $this->limit - $this->limit, 0) + 1;
             $offset_max = $offset_min + $this->limit;
